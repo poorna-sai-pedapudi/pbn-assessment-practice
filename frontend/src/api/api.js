@@ -8,8 +8,11 @@ export async function getServices() {
 }
 
 // ---------- Mechanics ----------
-export async function getMechanics() {
-  const res = await fetch(`${API_BASE_URL}/mechanics/`);
+export async function getMechanics(serviceId = null) {
+  const url = serviceId
+    ? `${API_BASE_URL}/mechanics/?service_id=${serviceId}`
+    : `${API_BASE_URL}/mechanics/`;
+  const res = await fetch(url);
   if (!res.ok) throw new Error("Failed to fetch mechanics");
   return res.json();
 }

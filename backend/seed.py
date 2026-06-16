@@ -14,9 +14,11 @@ db = SessionLocal()
 def clear_data():
     db.query(models.Appointment).delete()
     db.query(models.WorkingHours).delete()
+    db.execute(models.mechanic_services.delete()) 
     db.query(models.Service).delete()
     db.query(models.Mechanic).delete()
     db.commit()
+
 
 
 def seed():
@@ -33,11 +35,18 @@ def seed():
     # --- Mechanics ---
     alex = models.Mechanic(name="Alex Carter")
     sam = models.Mechanic(name="Sam Rivera")
-    db.add_all([alex, sam])
+    mike = models.Mechanic(name="Mike Chen")
+    db.add_all([alex, sam, mike])
     db.commit()
 
+    alex.services = [oil_change, tire_rotation, brake_inspection, brake_replacement]
+    sam.services = [oil_change, tire_rotation, brake_inspection, brake_replacement]
+    mike.services = [oil_change, brake_inspection]
+    db.commit()
+
+
     # --- Working hours: Mon–Fri 09:00–17:00 for both mechanics ---
-    for mechanic in [alex, sam]:
+    for mechanic in [alex, sam, mike]:
         for weekday in range(0, 5):  # 0=Mon ... 4=Fri
             db.add(models.WorkingHours(
                 mechanic_id=mechanic.id,

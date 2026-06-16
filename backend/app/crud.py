@@ -20,8 +20,11 @@ def create_service(db: Session, service: schemas.ServiceCreate):
 
 
 # ---------- Mechanic ----------
-def get_mechanics(db: Session):
-    return db.query(models.Mechanic).all()
+def get_mechanics(db: Session, service_id: int = None):
+    query = db.query(models.Mechanic)
+    if service_id is not None:
+        query = query.filter(models.Mechanic.services.any(models.Service.id == service_id))
+    return query.all()
 
 def get_mechanic(db: Session, mechanic_id: int):
     return db.query(models.Mechanic).filter(models.Mechanic.id == mechanic_id).first()
@@ -69,10 +72,22 @@ def get_available_slots(db: Session, mechanic_id: int, service_id: int, day):
     if day < today:
         return []
     
+    mechanic = get_mechanic(db, mechanic_id)
+    if not mechanic:
+        return []
+    
+    if service not in mechanic.services:
+        return []
+    
     now = datetime.now()
 
     duration = timedelta(minutes=service.duration_minutes)
-    step = timedelta(minutes=30)  # how often a slot can start
+    # step = timedelta(minutes=30)  # how often a slot can start
+
+    step = timedelta(minutes=15)
+    #buffer = timedelta(minutes=15)
+
+    buffer = timedelta(minutes=service.buffer_minutes)
 
     # 1. Working hours for this weekday (0=Mon ... 6=Sun)
     weekday = day.weekday()
@@ -97,8 +112,13 @@ def get_available_slots(db: Session, mechanic_id: int, service_id: int, day):
             candidate_end = candidate_start + duration
 
             # 4. Reject if it overlaps any existing appointment
+            # overlaps = any(
+            #     candidate_start < appt.end_time and appt.start_time < candidate_end
+            #     for appt in existing
+            # )
+            
             overlaps = any(
-                candidate_start < appt.end_time and appt.start_time < candidate_end
+                candidate_start < appt.end_time + buffer and appt.start_time - buffer < candidate_end
                 for appt in existing
             )
 
@@ -141,11 +161,12 @@ def create_appointment(db: Session, appt: schemas.AppointmentCreate):
 
     start = appt.start_time
     end = start + timedelta(minutes=service.duration_minutes)
+    buffer = timedelta(minutes=service.buffer_minutes)
 
     # Conflict check: does this overlap an existing appointment for the same mechanic?
     existing = get_appointments_for_mechanic_on_date(db, appt.mechanic_id, start.date())
     conflict = any(
-        start < a.end_time and a.start_time < end
+        start < a.end_time + buffer and a.start_time - buffer < end
         for a in existing
     )
     if conflict:

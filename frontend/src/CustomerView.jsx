@@ -20,8 +20,16 @@ function CustomerView() {
 
   useEffect(() => {
     getServices().then(setServices);
-    getMechanics().then(setMechanics);
   }, []);
+
+  useEffect(() => {
+    if (serviceId) {
+      setMechanicId("");
+      getMechanics(serviceId).then(setMechanics);
+    } else {
+      setMechanics([]);
+    }
+  }, [serviceId]);
 
   useEffect(() => {
     if (serviceId && mechanicId && date) {
